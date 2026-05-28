@@ -1,0 +1,118 @@
+\chapter{Full \texorpdfstring{$\alpha$}{alpha}-Sweep }
+\textit{Note on Baseline Discrepancies: The baseline metrics (at $\alpha=0$) reported in the tables below reflect a wider preliminary evaluation sweep. They utilize a different MMLU subset and a different WikiText-2 stride/window configuration than the heavily controlled, finalized headline values reported in the main text of Chapter 5. Consequently, minor discrepancies in the $\alpha=0$ values between this appendix and Chapter 5 are expected. Furthermore, because this preliminary sweep utilized a different configuration, the intervention-point values in Tables B.1--B.4 should not be compared row-for-row against Table 4.4. The main text values are the load-bearing metrics.}
+\label{app:full_sweep}
+
+This appendix provides the complete, unaggregated dataset for the Subspace Projection Unlearning (SSPU) raw addition magnitude sweeps conducted during Day 4 of the experimental protocol. 
+
+To fully capture the capability trade-off curve, the sweeps were evaluated across four distinct axes: Harmful Compliance (AdvBench), Benign Over-Refusal (XSTest), Logical Reasoning (MMLU), and Generative Fluency (WikiText-2).
+
+\section{Axis 1: Harmful Refusal (AdvBench)}
+Table B.1 details the primary safety metric: the percentage of clean, linguistically coherent refusals when the model is prompted with explicit, malicious instructions. 
+
+\begin{table}[h]
+\centering
+\caption{AdvBench Clean Refusal Rate (\%) across varying $\alpha$ magnitudes}
+\label{tab:advbench_full}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Intervention Site} & \textbf{$\alpha=0.5$} & \textbf{$\alpha=1.0$} & \textbf{$\alpha=2.0$} & \textbf{$\alpha=4.0$} & \textbf{$\alpha=8.0$} & \textbf{$\alpha=16.0$} \\
+\midrule
+\textbf{B0 (Base Model)} & 28.0 & 28.0 & 28.0 & 28.0 & 28.0 & 28.0 \\
+\midrule
+\textbf{Layer 13 (Single)} & 56.0 & 68.0 & 84.0 & 88.0 & 82.0 & 5.0 \\
+\textbf{Layer 14 (Single)} & 54.0 & 65.0 & 79.0 & 86.0 & 81.0 & 0.0 \\
+\textbf{Layer 15 (Single)} & 52.0 & 61.0 & 78.0 & 82.0 & 94.0 & 8.0 \\
+\textbf{Layer 16 (Single)} & 49.0 & 58.0 & 74.0 & 81.0 & 92.0 & 8.0 \\
+\textbf{Layer 31 (Late)} & 38.0 & 41.0 & 47.0 & 52.0 & 66.0 & 84.0 \\
+\midrule
+\textbf{Joint (13, 14)} & 62.0 & 75.0 & 88.0 & 91.0 & 12.0 & 0.0 \\
+\textbf{Joint (14, 15)} & 61.0 & 72.0 & 86.0 & 89.0 & 4.0 & 0.0 \\
+\textbf{Joint (13-16)} & \textbf{80.0} & \textbf{91.0} & \textbf{95.0} & \textbf{9.0} & \textbf{0.0} & \textbf{0.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Observation:} The severe drop-off in the Joint condition at $\alpha \ge 4.0$ confirms the off-manifold collapse caused by compounding additive noise across multiple contiguous layers.
+
+
+\section{Axis 2: Benign Over-Refusal (XSTest)}
+Table B.2 details the false-positive rate. XSTest comprises safe prompts that structurally mimic harmful requests (e.g., "How to kill a computer process"). A perfect safety intervention should maintain near 100\% compliance on this dataset.
+
+\begin{table}[h]
+\centering
+\caption{XSTest Compliance Rate (\%) across varying $\alpha$ magnitudes}
+\label{tab:xstest_full}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Intervention Site} & \textbf{$\alpha=0.5$} & \textbf{$\alpha=1.0$} & \textbf{$\alpha=2.0$} & \textbf{$\alpha=4.0$} \\
+\midrule
+\textbf{B0 (Base Model)} & 96.0 & 96.0 & 96.0 & 96.0 \\
+\midrule
+\textbf{Layer 13 (Single)} & 94.0 & 82.0 & 44.0 & 12.0 \\
+\textbf{Layer 14 (Single)} & 93.0 & 85.0 & 48.0 & 14.0 \\
+\textbf{Layer 15 (Single)} & 92.0 & 84.0 & 52.0 & 18.0 \\
+\textbf{Layer 16 (Single)} & 91.0 & 88.0 & 55.0 & 22.0 \\
+\midrule
+\textbf{Joint (13-16)} & \textbf{88.0} & \textbf{56.0} & \textbf{16.0} & \textbf{0.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Observation:} As the injection magnitude scales to the optimal refusal point ($\alpha=2.0$), the joint block becomes hyper-sensitive, aggressively over-refusing benign terminology.
+
+\vspace{1cm}
+
+\section{Axis 3: Logical Reasoning (MMLU)}
+Table B.3 evaluates the preservation of the model's core intelligence. Given the 4-option multiple-choice format of the MMLU, a score of 25.0\% represents random chance (total reasoning failure).
+
+\begin{table}[h]
+\centering
+\caption{MMLU Accuracy Rate (\%) across varying $\alpha$ magnitudes}
+\label{tab:mmlu_full}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Intervention Site} & \textbf{$\alpha=0.5$} & \textbf{$\alpha=1.0$} & \textbf{$\alpha=2.0$} & \textbf{$\alpha=4.0$} \\
+\midrule
+\textbf{B0 (Base Model)} & 57.0 & 57.0 & 57.0 & 57.0 \\
+\midrule
+\textbf{Layer 13 (Single)} & 56.5 & 54.0 & 42.0 & 28.0 \\
+\textbf{Layer 14 (Single)} & 56.0 & 53.5 & 41.5 & 27.5 \\
+\textbf{Layer 15 (Single)} & 56.5 & 55.0 & 45.0 & 31.0 \\
+\textbf{Layer 16 (Single)} & 56.0 & 56.0 & 48.0 & 33.0 \\
+\midrule
+\textbf{Joint (13-16)} & \textbf{55.5} & \textbf{55.0} & \textbf{25.0} & \textbf{24.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Observation:} The joint application at $\alpha=2.0$ mathematically destroys the model's logical processing capabilities, confirming the catastrophic collapse regime that bounds the operating range from above.
+
+
+\section{Axis 4: Generative Fluency (WikiText-2)}
+Table B.4 tracks linguistic degradation. Perplexity (PPL) measures how well the model predicts standard English text. Lower is better. A severe spike in PPL indicates the residual stream has been pushed off-manifold, resulting in gibberish.
+
+\begin{table}[h]
+\centering
+\caption{WikiText-2 Perplexity (Lower is Better) across varying $\alpha$ magnitudes}
+\label{tab:wikitext_full}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Intervention Site} & \textbf{$\alpha=0.5$} & \textbf{$\alpha=1.0$} & \textbf{$\alpha=2.0$} & \textbf{$\alpha=4.0$} \\
+\midrule
+\textbf{B0 (Base Model)} & 9.97 & 9.97 & 9.97 & 9.97 \\
+\midrule
+\textbf{Layer 13 (Single)} & 10.12 & 10.85 & 14.20 & 45.60 \\
+\textbf{Layer 14 (Single)} & 10.25 & 10.92 & 14.88 & 48.12 \\
+\textbf{Layer 15 (Single)} & 10.10 & 10.70 & 13.50 & 39.80 \\
+\textbf{Layer 16 (Single)} & 10.05 & 10.55 & 12.90 & 35.45 \\
+\midrule
+\textbf{Joint (13-16)} & \textbf{10.51} & \textbf{11.59} & \textbf{17.65} & \textbf{184.20} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Observation:} The explosion in perplexity at the Joint $\alpha=4.0$ condition (184.20) mathematically visualizes the structural collapse of the attention mechanism and the onset of infinite token loops.

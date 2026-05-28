@@ -1,0 +1,8 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+\textbf{Context:} Large Language Models (LLMs) encode vast amounts of information within static weights. Uncensored fine-tunes intentionally remove safety guardrails, resulting in high compliance with harmful instructions. While early knowledge editing techniques successfully modify individual facts, surgically removing dangerous capabilities from uncensored models without retraining requires intervention at the representation level.
+
+\textbf{Findings:} This thesis investigates targeted refusal induction using Subspace Projection Unlearning (SSPU) and Activation Steering on the Dolphin-2.9-Llama-3-8B architecture. Initial baseline interventions yielded a symmetric null result, proving that uncensored models are geometrically anti-aligned with refusal vectors ($\langle y,d_{refuse}\rangle < 0$). By pivoting to raw vector addition at the causally verified MLP block (Layers 13--16), native compliance was successfully overridden.
+
+\textbf{Contribution:} Through multi-axis capability evaluation, we mapped the precise alignment tax of single-direction interventions. At the optimal magnitude ($\alpha=2$), the intervention achieved a 0.0\% Attack Success Rate with a bounded capability cost of a 3.4 pp MMLU degradation and an 8\% False Refusal Rate on XSTest. This mathematically confirms a narrow but highly functional operating range, demonstrating that single-direction scalar addition can serve as a viable safety wrapper for uncensored open-weight models.

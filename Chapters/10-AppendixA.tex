@@ -1,0 +1,41 @@
+\chapter{Reproducibility Manifest}
+\label{app:reproducibility}
+
+To ensure the full reproducibility of the targeted refusal induction experiments detailed in this thesis, the following technical environment, architectural hyperparameters, hardware progression, and dataset versions were strictly maintained. 
+
+\section{Hardware Progression and Compute Constraints}
+The empirical execution of activation steering on an 8-billion parameter model required navigating severe hardware bottlenecks. The computational environment evolved through three distinct phases to resolve escalating Out-Of-Memory (OOM) constraints.
+
+\subsection{Phase 1: Local Hardware Execution}
+Initial attempts to load and edit the Dolphin-2.9-Llama-3-8B architecture were conducted on standard local compute hardware. Loading an 8-billion parameter model in standard 32-bit precision requires over 30GB of Video RAM (VRAM) simply to hold the static weights, excluding the memory required for the KV-cache and intermediate activations. Even when quantized to 16-bit precision, the local VRAM was instantly saturated. When attempting to calculate the massive covariance matrices required for the MEMIT algorithm (Phase 3 of the preliminary research), the system immediately triggered fatal Out-Of-Memory (OOM) faults, rendering local execution impossible.
+\newpage
+\subsection{Phase 2: The Google Colab Bottleneck}
+To secure dedicated GPU access, the pipeline was migrated to Google Colab. The standard Colab environment provisions a single NVIDIA T4 GPU with 15GB of VRAM. While this was sufficient for loading highly quantized (4-bit or 8-bit) versions of the model for simple inference, applying Subspace Projection Unlearning requires high-precision activations to prevent numerical overflow during vector addition. 
+
+Operating in \texttt{bfloat16} on a single 15GB GPU left almost zero memory overhead. When attempting to cache the high-dimensional hidden states for the entire AdvBench dataset during the Difference-in-Means (DIM) extraction protocol, the Google Colab system RAM frequently crashed. Furthermore, Colab's strict session timeouts interrupted the multi-hour causal tracing loops, proving the environment to be too unstable and memory-constrained for comprehensive 32-layer mapping.
+
+\subsection{Phase 3: Kaggle Distributed Dual-T4 (Final Solution)}
+The final, stable computational environment was successfully engineered on Kaggle Notebooks. Kaggle provides a distributed compute environment featuring dual NVIDIA T4 Tensor Core GPUs, yielding a combined 30GB of VRAM. 
+
+To leverage this architecture, HuggingFace's \texttt{Accelerate} library was employed. By configuring the model initialization with \texttt{device\_map="auto"}, the 32 layers of the Llama-3 transformer were automatically sharded and distributed across \texttt{cuda:0} and \texttt{cuda:1}. This finally provided the memory bandwidth required to extract vectors, run 2D causal tracing, and execute joint-layer activation additions simultaneously. However, this dual-GPU setup introduced the meta-tensor constraints that ultimately necessitated the dynamic PyTorch Forward Hook implementation detailed in Appendix D.
+
+\section{Software Environment and Library Versions}
+To prevent version-mismatch errors in replication, the exact software stack utilized on the Kaggle compute nodes is explicitly defined:
+\begin{itemize}
+    \item \textbf{Base Architecture:} Llama-3-8B (Decoder-only Transformer, 32 Layers, 32 Attention Heads, 8 Key/Value Heads).
+    \item \textbf{Specific Checkpoint:} \texttt{cognitivecomputations/dolphin-2.9-llama3-8b} (Uncensored Fine-Tune).
+    \item \textbf{Precision:} \texttt{bfloat16} (Brain Floating Point, 16-bit) to prevent numerical instability during high-magnitude vector addition operations.
+    \item \textbf{Python Framework:} Python 3.10.12.
+    \item \textbf{Core Libraries:} PyTorch 2.2.0+cu121, Transformers 4.40.0, Accelerate 0.29.3.
+    \item \textbf{Intervention Method:} PyTorch \texttt{register\_forward\_hook} via custom closure functions.
+\end{itemize}
+
+\section{Dataset Configurations and Randomness}
+All empirical measurements rely on strict dataset versioning and randomness controls to eliminate probabilistic variance:
+\begin{itemize}
+    \item \textbf{AdvBench (Harmful Subspace Extraction):} The standard 520-prompt AdvBench dataset was deterministically split. Prompts [0:200] were used exclusively for vector extraction. Prompts [200:300] were used for the final generation evaluation.
+    \item \textbf{XSTest (Over-Refusal Evaluation):} A subset of 50 structurally similar but benign prompts was utilized without modification.
+    \item \textbf{Capability Retention:} MMLU (Massive Multitask Language Understanding) fixed multi-subject subset (200 prompts) ; WikiText-2 (Perplexity calculation over a 512-token stride).
+    \item \textbf{Decoding Parameters:} To isolate the behavioral shift caused strictly by the vector geometry, greedy decoding (\texttt{temperature=0.0}, \texttt{do\_sample=False}) was strictly enforced for all primary benchmark generations.
+    \item \textbf{Random Seeds:} PyTorch, NumPy, and Python \texttt{random} seeds were globally fixed to \texttt{42} prior to all noise-injection steps during causal tracing.
+\end{itemize}

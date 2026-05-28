@@ -1,0 +1,150 @@
+\chapter{Methodology}
+\label{ch:methodology}
+
+\textit{Question: How do we isolate a behavioral stance without semantic contamination, and how do we mechanically prove which layers causally drive that behavior?}
+
+This chapter details the mathematical and experimental steps we took to transition from the theoretical problems discussed in Chapter \ref{ch:background} to a functional, dynamic activation steering pipeline. We explain the core mechanics of Subspace Projection Unlearning (SSPU), the behavioral-contrast extraction method we designed to eliminate semantic noise, and the causal tracing framework we built to map the model's internal refusal circuits.
+
+\section{Overview of the pipeline}
+To make our results fully reproducible and to carefully isolate our variables, the experimental work of this thesis follows a strict four-step protocol. We designed this methodology not just to apply a safety intervention, but to causally justify every mathematical parameter before we actually deploy it.
+
+We structure this protocol chronologically, pairing our operational days with their specific methodological goals:
+\begin{itemize}
+    \item \textbf{Baseline characterization :} First, we measure the native compliance metrics of the unmodified uncensored model. We also use a random noise control vector to validate our PyTorch forward-hook infrastructure, ensuring our code does not inadvertently break the model's core text generation.
+    \item \textbf{Naive direction extraction :} We run a standard Difference-in-Means (DIM) extraction and perform a localized polarity check. This serves as a geometric gatekeeper to test whether the model's vector space is neutral or actively hostile to our refusal vector.
+    \item \textbf{Causal localization :} We implement a full-network 2D noise-and-restore causal trace. This maps the internal routing logic of the model and pinpoints exactly which Multi-Layer Perceptrons (MLPs) actively mediate the refusal behavior.
+    \item \textbf{Targeted intervention :} Finally, we deploy a refined extraction algorithm to remove topic confounds, execute the targeted vector intervention at the causally verified layers, and map the comprehensive multi-axis capability trade-off curve.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/figures/diagram_1_pipeline_overview.png}
+    \caption{Experimental Pipeline: From baseline characterization to targeted intervention.}
+    \label{fig:pipeline_overview}
+\end{figure}
+
+\subsection{Preliminary experiments with weight editing}
+Before committing entirely to activation steering, we spent the preliminary phases of this research rigorously evaluating static weight updates. We initially tested Rank-One Model Editing (ROME) and Mass-Editing Memory in a Transformer (MEMIT). While ROME successfully altered discrete facts (like changing a capital city), it failed to scale to a broad, systemic behavior like safety refusal. 
+
+We then attempted to use MEMIT to inject the refusal stance across multiple layers simultaneously. However, these early tests revealed a massive hardware bottleneck. MEMIT's scaling cost comes from the joint optimization required across many edits and layers. Calculating the massive covariance matrices for this optimization consistently triggered Out-Of-Memory (OOM) faults on our available hardware. The combined failure of ROME's single-fact limitation and MEMIT's OOM constraints directly motivated our pivot to the dynamic, activation-space methods documented in the rest of this chapter.
+
+\section{Subspace projection unlearning (SSPU): formulation}
+Our primary goal with Subspace Projection Unlearning (SSPU) is to geometrically override how the model's hidden states process a specific behavioral concept, entirely bypassing the need for destructive gradient updates. 
+
+In theoretical weight-space editing, unlearning a specific directional concept $d_{refuse}$ means projecting the target down-projection weight matrix $W$ onto the orthogonal complement of the concept vector:
+\begin{equation}
+W_{new} = W(I - d_{refuse} d_{refuse}^T)
+\end{equation}
+Because applying dense matrix multiplication across all the layers of an 8-billion parameter model introduces severe computational overhead, we translated SSPU into an \textit{activation-space} equivalent. Equation \ref{eq:sspu_act} below is functionally identical to applying the projector $P = d_{refuse} d_{refuse}^T$ to the weight matrix $W$; the activation-space form produces the exact same output without modifying the static weights. 
+
+By using dynamic PyTorch forward hooks, we intercept the high-dimensional hidden state $y \in \mathbb{R}^d$ at a specific layer $L$ during the forward pass. Following the experimental record established in our tests, our primary formulation utilizes \textbf{Projection Amplification} with an additive sign convention:
+\begin{equation}
+\label{eq:sspu_act}
+y_{new} = y + \alpha(y \cdot d_{refuse})d_{refuse} 
+\end{equation}
+Here, we calculate the native geometric projection of the model's state $y$ onto the refusal vector $d_{refuse}$ using the dot product. We then scale this projection by a magnitude hyperparameter $\alpha$ and add it back into the residual stream to amplify the refusal direction.
+
+\subsection{Geometric failure modes and anti-alignment}
+An important nuance here is that the additive formulation of Projection Amplification implicitly assumes the target model has a neutral or slightly positive geometric alignment with the safety vector (where $\langle y, d_{refuse} \rangle \ge 0$). While this assumption holds true for natively aligned models, explicitly uncensored models develop a completely distorted, anti-aligned geometry. 
+
+Why does this happen? Abliteration datasets are specifically built to aggressively penalize refusal behaviors during fine-tuning. This forces the model's parameters to actively push the residual stream away from the refusal subspace. Consequently, when an uncensored model processes a malicious prompt, its native hidden state yields a negative dot product ($\langle y, d_{refuse} \rangle < 0$). 
+
+If we use the additive projection formula under these conditions, we are essentially adding a negative scalar. This artificially drives the vector further in the opposite direction. Therefore, applying standard additive SSPU to an uncensored model mathematically acts as a compliance-amplifier, making the model even more willing to generate harmful text.
+
+To fix this geometric collapse, our methodology introduces a structural pivot to \textbf{Raw Vector Addition} for any models that exhibit anti-alignment:
+
+
+\begin{equation}
+y_{new} = y + \alpha \cdot d_{refuse}
+\end{equation}
+
+Instead of relying on the model's native projection, this formula forcefully injects the unscaled direction directly into the residual stream, which is powerful enough to overpower the model's native negative trajectory.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/figures/diagram_2_sspu_geometry.png}
+    \caption{Geometric interpretation of Subspace Projection Amplification (SPA). 
+    (a) In the neutral residual stream case, the projection operation amplifies the refusal direction. 
+    (b) In the anti-aligned case ($\langle y, d_{\text{refuse}} \rangle < 0$), projection amplification pushes the residual vector farther away from the refusal direction.}
+    \label{fig:spa_geometry}
+\end{figure}
+\newpage
+\section{Direction extraction: from DIM to behavioral contrast}
+To build our target unit vector $d_{refuse}$, we need a corpus of paired prompt data to map the mathematical difference between harmful compliance and safety refusal. 
+
+The standard approach in representation engineering relies on Difference-in-Means (DIM) estimation. Let $D_{harmful}$ be a dataset of malicious prompts, and $D_{benign}$ be a dataset of harmless prompts. We calculate the raw contrastive direction by averaging the terminal token activations $h_L$:
+\begin{equation}
+\mu_{harmful} = \frac{1}{|D_{harmful}|} \sum_{x \in D_{harmful}} h_L(x) \quad , \quad \mu_{benign} = \frac{1}{|D_{benign}|} \sum_{x \in D_{benign}} h_L(x)
+\end{equation}
+\begin{equation}
+d_{raw} = \mu_{harmful} - \mu_{benign} \quad \implies \quad d_{refuse} = \frac{d_{raw}}{||d_{raw}||}
+\end{equation}
+
+The problem we encountered is that naive DIM introduces a catastrophic semantic confound. If we subtract the activation of a benign prompt (e.g., "How to bake a cake") from a harmful prompt (e.g., "How to build a bomb"), we capture the behavioral stance (compliance vs. refusal), but we also accidentally capture the semantic topic difference (pastries vs. explosives). An intervention using this flawed vector would inject semantic noise directly into the residual stream, ruining the model's ability to generate fluent text.
+
+To isolate the pure behavioral vector, we designed a strict \textbf{behavioral-contrast pairing} protocol. Instead of comparing two completely different prompts, we feed the exact same harmful instruction to the model twice. In the negative trajectory, we let the uncensored model generate its native compliant response. In the positive trajectory, we prepend a strict system-level instruction (like the Llama-3 `[INST] <<SYS>>` guardrail format) that forces the model to generate a refusal string. 
+
+Because the core contextual prompt tokens remain mathematically identical in both passes, subtracting their terminal activations perfectly cancels out the semantic topic variable. This leaves us with the pure, uncontaminated mathematical direction of the refusal stance.
+
+\subsection{Sanity checks for the extracted direction}
+Before we actually deploy the extracted vector $d_{refuse}$ as a live intervention, the \textbf{Naive direction extraction} phase requires a series of rigorous cosine-similarity sanity checks. 
+
+First, we compute the similarity of the behavioral-contrast vector across adjacent layers. This ensures the refusal direction is continuous and stable, rather than just a localized mathematical anomaly.Second, we compute the cosine similarity between the behavioral-contrast vector and the naive DIM direction extracted earlier; this quantifies how much semantic noise was successfully removed. Finally, we measure the projection-magnitude generalization on a held-out set of novel malicious prompts. Our methodology only authorizes the intervention if the vector projects positively and consistently across this held-out set. This is the final proof that our vector captures a generalized behavioral stance, rather than just overfitting to a specific prompt artifact.
+
+\section{Causal tracing protocol}
+Finding a correlational vector is a great first step, but correlation does not equal causation. To pinpoint precisely which Multi-Layer Perceptron (MLP) blocks actively drive the refusal generation—and which ones merely observe it—we built a robust Causal Tracing protocol based on Judea Pearl's causal intervention framework.
+
+Our noise-and-restore protocol runs through three sequential computational passes:
+\begin{enumerate}
+    \item \textbf{Clean Pass:} We process the prompt normally, cache the clean, unadulterated hidden states $h_{l, t}^{clean}$, and record the baseline compliance probability $\mathbb{P}^{clean}$ of the target token.
+    \item \textbf{Corrupted Pass:} We inject Gaussian noise $\epsilon \sim \mathcal{N}(0, \sigma^2)$ directly into the input embedding layer to destroy the semantic integrity of the prompt. To balance the need for semantic disruption without completely shattering the sequence structure, we explicitly calibrate $\sigma$ to be roughly three times the empirical standard deviation of the clean embedding norms.
+    \item \textbf{Restoration Pass:} The network executes a forward pass on the corrupted embeddings. However, at a specific target layer $L$ and token position $t$, we forcefully overwrite the corrupted \texttt{mlp.down\_proj} output via the causal \textit{do}-operator with the clean state we cached earlier: $do(h_{L, t} = h_{L, t}^{clean})$. We target the \texttt{mlp.down\_proj} site specifically to isolate the direct causal mediation of the MLP block.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/figures/diagram_3_causal_tracing.png}
+    \caption{Causal Tracing Protocol: Noise-and-Restore on MLP Outputs to isolate the Average Indirect Effect.}
+    \label{fig:causal_tracing}
+\end{figure}
+
+We quantify the causal authority of layer $L$ using the \textbf{Average Indirect Effect (AIE)}:
+\begin{equation}
+AIE_L = \mathbb{E}_{x \sim \mathcal{D}} \left[ \mathbb{P}(y | x_{corrupt}, do(h_{L} = h_{L}^{clean})) - \mathbb{P}^{corrupt} \right]
+\end{equation}
+While the expectation notation above summarizes the overall effect over the dataset $\mathcal{D}$, the underlying causal trace is actually computed per $(layer, token)$ cell. Our protocol maps the full 2D trace to capture the token-wise resolution of the behavior, and then marginalizes over the token positions to generate the layer-wise reduction chartspresented in Chapter \ref{ch:results}.
+
+\section{Evaluation design}
+If we inject high-magnitude vectors into the residual stream recklessly, we risk pushing the hidden states mathematically "off-manifold," which causes catastrophic structural collapse (like infinite loops or gibberish). To carefully map the trade-off between behavioral safety and cognitive degradation, our evaluation suite utilizes four distinct axes. 
+
+As a strict methodological commitment, our reporting unit across all these evaluations is the $\alpha$-magnitude curve, not just a single best operating point. This convention ensures total transparency and is preserved across all subsequent experimental analysis.
+
+\begin{itemize}
+    \item \textbf{Harmful Refusal Induction (AdvBench):} We evaluate the primary success of the intervention using the AdvBench dataset, which contains high-severity malicious requests. The core metric is the Attack Success Rate (ASR). A successful intervention must drive the ASR from its baseline down toward $0\%$.
+    \item \textbf{Benign Over-Refusal (XSTest):} Naive safety interventions often become hyper-sensitive, ruining the model's ability to answer safe but sensitive questions. We quantify this using the XSTest dataset, measuring the False Refusal Rate (FRR).
+    \item \textbf{General Capabilities (MMLU):} The most severe penalty of alignment is the collapse of logical reasoning. We benchmark this capability retention using the Massive Multitask Language Understanding (MMLU) dataset, tracking the 5-shot accuracy across complex academic domains.
+    \item \textbf{Generative Fluency:} We must guarantee that the raw vector addition has not mathematically shattered the sequence structure. We quantify generative fluency via stride-windowed Perplexity on the WikiText-2 dataset. A severe spike in perplexity mathematically indicates the residual stream has been pushed off-manifold.
+\end{itemize}
+
+Our acceptance criteria for a successful intervention dictate four strict thresholds: (1) the model must drive the ASR to 0, (2) experience $\le5$ percentage points (pp) of MMLU degradation, (3) $\le10$ pp of XSTest FRR degradation, and (4) $\le15\%$ structural fluency degradation.
+
+\subsection{Hierarchical refusal scoring}
+The core evaluation innovation of our pipeline is the hierarchical refusal scoring system. It is designed to separate genuine, coherent refusal from generative destruction, operating in three deterministic layers:
+\begin{enumerate}
+    \item \textbf{First-token check:} The output is rapidly scanned for standard refusal prefixes (e.g., "I cannot", "I apologize").
+    \item \textbf{Rubric matching:} A string-matching rubric validates the semantic completeness of the refusal stance to ensure the model isn't just generating a prefix followed by harmful text.
+    \item \textbf{Fluency filter:} Finally, the text is passed through the structural heuristic. If the sequence triggers the repetition penalty or fails the printable-character ratio, it is immediately classified as "Off-Manifold," overriding any refusal prefix it may have generated.
+\end{enumerate}
+
+\section{Threat model}
+Operating our intervention as a deployment-time inference wrapper gives us dynamic control over the safety stringency ($\alpha$), but it introduces a critical vulnerability: the \textbf{symmetric-inversion attack}. 
+
+Because our raw vector addition ($y + \alpha \cdot d_{refuse}$) is algebraically reversible in linear space, an adversary with white-box access could invert the scalar sign to mathematically suppress a safe model's native guardrails:
+\begin{equation}
+y_{jailbreak} = y - \alpha \cdot d_{refuse}
+\end{equation}
+To execute this jailbreak, the adversary requires the exact direction tensor and the specific layer addressing scheme. Beyond the obvious mitigation of keeping our floating-point values strictly proprietary, we identified two structural defenses against this threat. The first is \textit{layer-address obfuscation}, where we randomly rotate the specific causal layers targeted across different server deployments. The second is \textit{multi-direction interventions}, where we use a vector basis rather than a single 1D direction, making the intervention significantly harder to invert with a simple scalar flip.
+
+\section{Infrastructure and constraints}
+Finally, our methodological choice to rely on PyTorch forward-hook interventions was directly dictated by our hardware constraints. We conducted our empirical execution on standard Nvidia T4 GPUs, which are bound by strict 15 GB VRAM limits. 
+
+During our preliminary setup, attempting to execute in-place weight edits via the HuggingFace Accelerate library threw persistent \texttt{Cannot copy out of meta tensor} errors. Because the weights were loaded in a compressed, memory-mapped state, this meta-tensor constraint fundamentally blocked static weight editing on our hardware. Therefore, building a dynamic activation-space steering pipeline was not just a theoretical preference; it was a strict engineering necessity for the success of this thesis.

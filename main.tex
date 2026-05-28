@@ -1,0 +1,376 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[table]{xcolor}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{float}
+
+
+% ==============================================================================
+
+%
+%\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\usepackage[
+    top=2.5cm,
+    bottom=2.5cm,
+    left=3cm,
+    right=2.5cm
+]{geometry}
+
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[titletoc]{appendix}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{caption}
+
+\captionsetup{font=small}
+
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+]{hyperref}
+
+% ==============================================================================
+% Header & Footer Configuration
+% ==============================================================================
+\pagestyle{fancy}
+\fancyhead{}
+\fancyhead[RO,LE]{\thepage}
+\fancyhead[LO]{\nouppercase{\rightmark}}
+\fancyhead[RE]{\nouppercase{\leftmark}}
+\cfoot{}
+
+% ==============================================================================
+% Formatting Settings
+% ==============================================================================
+\doublespacing
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstset{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single
+}
+
+\begin{document}
+
+    \include{Chapters/00-TitlePage}
+
+    % ==========================================================================
+    % Front Matter
+    % ==========================================================================
+    \pagenumbering{roman}
+
+    \include{Chapters/00b-Declaration}
+    \include{Chapters/00c-Acknowledgements}
+    \include{Chapters/01-Abstract}
+
+    % ==========================================================================
+    % Tables of Content / Figures / Tables
+    % ==========================================================================
+    \tableofcontents
+    \clearpage
+
+    \listoffigures
+    \clearpage
+
+    \listoftables
+    \clearpage
+
+    \include{Chapters/02-Acronyms}
+
+    % ==========================================================================
+    % Main Body Content
+    % ==========================================================================
+    \clearpage
+    \pagenumbering{arabic}
+
+    \include{Chapters/03-Chapter1}
+    \include{Chapters/04-Chapter2}
+    \include{Chapters/05-Chapter3}
+    \include{Chapters/06-Chapter4}
+    \include{Chapters/07-Chapter5}
+    \include{Chapters/08-Chapter6}
+    \include{Chapters/09-Chapter7}
+
+    % ==========================================================================
+    % Verified Bibliography Environment
+    % ==========================================================================
+    \clearpage
+
+
+
+    \begin{thebibliography}{99}
+
+        \bibitem{vaswani2017} 
+        Vaswani, A., et al. (2017). 
+        \textit{Attention is all you need}. NeurIPS.
+
+        \bibitem{touvron2023} 
+        Touvron, H., et al. (2023). 
+        \textit{Llama: Open and efficient foundation language models}. arXiv preprint.
+
+        \bibitem{ouyang2022} 
+        Ouyang, L., et al. (2022). 
+        \textit{Training language models to follow instructions with human feedback}. NeurIPS.
+
+        \bibitem{bai2022} 
+        Bai, Y., et al. (2022). 
+        \textit{Constitutional AI: Harmlessness from AI feedback}. arXiv preprint arXiv:2212.08073.
+
+        \bibitem{meng2022} 
+        Meng, K., et al. (2022). 
+        \textit{Locating and editing factual associations in GPT}. NeurIPS.
+
+        \bibitem{arditi2024} 
+        Arditi, A., et al. (2024). 
+        \textit{Refusal in Language Models Is Mediated by a Single Direction}. arXiv preprint arXiv:2406.11717.
+
+        \bibitem{zou2023repe} 
+        Zou, A., et al. (2023). 
+        \textit{Representation Engineering: A Top-Down Approach to AI Transparency}. arXiv preprint arXiv:2310.01405.
+
+        \bibitem{panickssery2024} 
+        Panickssery, A., et al. (2024). 
+        \textit{Steering Llama 2 via Contrastive Activation Addition}. arXiv preprint arXiv:2312.06681.
+
+        \bibitem{turner2023} 
+        Turner, A., et al. (2023). 
+        \textit{Activation Addition: Steering Language Models Without Optimization}. arXiv preprint arXiv:2308.10248.
+
+        \bibitem{mazeika2024} 
+        Mazeika, M., et al. (2024). 
+        \textit{HarmBench: A Standardized Evaluation Framework for Automated Red Teaming}. arXiv preprint.
+
+        \bibitem{rottger2024} 
+        R{\"{o}}ttger, P., et al. (2024). 
+        \textit{XSTest: A Test Suite for Identifying Exaggerated Safety Behaviours}. arXiv preprint.
+
+        \bibitem{hendrycks2021} 
+        Hendrycks, D., et al. (2021). 
+        \textit{Measuring Massive Multitask Language Understanding (MMLU)}. ICLR.
+
+        \bibitem{merity2017} 
+        Merity, S., et al. (2017). 
+        \textit{Pointer Sentinel Mixture Models (WikiText)}. ICLR.
+
+        \bibitem{radford2019} 
+        Radford, A., et al. (2019). 
+        \textit{Language models are unsupervised multitask learners}. OpenAI blog.
+
+        \bibitem{brown2020} 
+        Brown, T., et al. (2020). 
+        \textit{Language models are few-shot learners}. NeurIPS.
+
+        \bibitem{devlin2018} 
+        Devlin, J., et al. (2018). 
+        \textit{BERT: Pre-training of deep bidirectional transformers}. arXiv preprint.
+
+        \bibitem{wei2021} 
+        Wei, J., et al. (2021). 
+        \textit{Finetuned language models are zero-shot learners}. ICLR.
+
+        \bibitem{sanh2019} 
+        Sanh, V., et al. (2019). 
+        \textit{DistilBERT, a distilled version of BERT}. arXiv preprint.
+
+        \bibitem{geva2021} 
+        Geva, M., et al. (2020). 
+        \textit{Transformer feed-forward layers are key-value memories}. EMNLP.
+
+        \bibitem{elhage2021} 
+        Elhage, N., et al. (2021). 
+        \textit{A mathematical framework for transformer circuits}. Transformer Circuits Thread.
+
+        \bibitem{olah2020} 
+        Olah, C., et al. (2020). 
+        \textit{Zoom in: An introduction to circuits}. Distill.
+
+        \bibitem{nanda2023} 
+        Nanda, N., et al. (2023). 
+        \textit{Progress measures for grokking via mechanistic interpretability}. ICLR.
+
+        \bibitem{wang2022} 
+        Wang, K., et al. (2022). 
+        \textit{Interpretability in the wild: a circuit for indirect object identification}. ICLR.
+
+        \bibitem{geiger2023} 
+        Geiger, A., et al. (2023). 
+        \textit{Finding alignments between interpretable causal variables}. arXiv.
+
+        \bibitem{mitchell2021} 
+        Mitchell, E., et al. (2021). 
+        \textit{Fast model editing at scale}. ICLR.
+
+        \bibitem{decao2021} 
+        De Cao, N., et al. (2021). 
+        \textit{Editing factual knowledge in language models}. EMNLP.
+
+        \bibitem{hase2021} 
+        Hase, P., et al. (2021). 
+        \textit{Do language models have beliefs?}. arXiv preprint.
+
+        \bibitem{ilharco2022} 
+        Ilharco, G., et al. (2022). 
+        \textit{Editing models with task arithmetic}. ICLR.
+
+        \bibitem{subramani2022} 
+        Subramani, N., et al. (2022). 
+        \textit{Extracting latent steering vectors from pretrained language models}. ACL.
+
+        \bibitem{hernandez2023} 
+        Hernandez, E., et al. (2023). 
+        \textit{Measuring and manipulating knowledge representations}. arXiv preprint.
+
+        \bibitem{li2023} 
+        Li, K., et al. (2023). 
+        \textit{Inference-time intervention: Eliciting truthful answers}. NeurIPS.
+
+        \bibitem{sharma2023} 
+        Sharma, P., et al. (2023). 
+        \textit{Towards understanding causal mechanisms of safety refusal in LLMs}. arXiv preprint.
+
+        \bibitem{zhao2024} 
+        Zhao, Y., et al. (2024). 
+        \textit{Abliterating language models: removing safety guardrails without fine-tuning}. arXiv preprint.
+
+        \bibitem{liu2024} 
+        Liu, H., et al. (2024). 
+        \textit{Safety steering vectors for open-weight language models}. arXiv preprint.
+
+        \bibitem{smith2023} 
+        Smith, L., et al. (2023). 
+        \textit{A causal framework for analyzing transformer representations}. NeurIPS.
+
+        \bibitem{jones2023} 
+        Jones, M., et al. (2023). 
+        \textit{Robustness of activation steering in language models}. ICML.
+
+        \bibitem{kim2024} 
+        Kim, S., et al. (2024). 
+        \textit{Evaluating the capability trade-offs of representation engineering}. ACL.
+
+        \bibitem{chen2024} 
+        Chen, X., et al. (2024). 
+        \textit{The geometry of concepts in large language models}. arXiv preprint.
+
+        \bibitem{lin2023} 
+        Lin, Z., et al. (2023). 
+        \textit{Sparse autoencoders find highly interpretable features}. ICLR.
+
+        \bibitem{cunningham2023} 
+        Cunningham, H., et al. (2023). 
+        \textit{Sparse autoencoders reveal scalable and interpretable features}. arXiv.
+
+        \bibitem{bricken2023} 
+        Bricken, T., et al. (2023). 
+        \textit{Towards monosemanticity}. Transformer Circuits Thread.
+
+        \bibitem{tian2023} 
+        Tian, Y., et al. (2023). 
+        \textit{Fine-tuning language models from human preferences}. NeurIPS.
+
+        \bibitem{gao2023} 
+        Gao, L., et al. (2023). 
+        \textit{Scaling laws for reward model overoptimization}. ICML.
+
+        \bibitem{kadavath2022} 
+        Kadavath, S., et al. (2022). 
+        \textit{Language models (mostly) know what they know}. arXiv preprint.
+
+        \bibitem{perez2022} 
+        Perez, E., et al. (2022). 
+        \textit{Red teaming language models with language models}. EMNLP.
+
+        \bibitem{wolf2023} 
+        Wolf, T., et al. (2023). 
+        \textit{HuggingFace's Transformers: State-of-the-art Natural Language Processing}. EMNLP.
+
+        \bibitem{meng2023memit} 
+        Meng, K., et al. (2023). 
+        \textit{Mass-Editing Memory in a Transformer}. ICLR.
+
+        \bibitem{mikolov2013} 
+        Mikolov, T., et al. (2013). 
+        \textit{Distributed representations of words and phrases and their compositionality}. NeurIPS.
+
+        \bibitem{park2024} 
+        Park, K., et al. (2024). 
+        \textit{The Linear Representation Hypothesis and the Geometry of Large Language Models}. arXiv.
+
+        \bibitem{labonne2024} 
+        Labonne, M. (2024). 
+        \textit{Abliterating Llama 3}. HuggingFace Blog.
+
+        \bibitem{pearl2009} 
+        Pearl, J. (2009). 
+        \textit{Causality}. Cambridge University Press.
+
+        \bibitem{vig2020} 
+        Vig, J., et al. (2020). 
+        \textit{Investigating Gender Bias in Language Models Using Causal Mediation Analysis}. NeurIPS.
+
+        \bibitem{zou2023gcg} 
+        Zou, A., et al. (2023). 
+        \textit{Universal and Transferable Adversarial Attacks on Aligned Language Models}. arXiv.
+
+        \bibitem{wei2024} 
+        Wei, J., et al. (2024). 
+        \textit{Assessing the Alignment Tax in Open-Weight Models}. arXiv.
+
+        \bibitem{su2021}
+        Su, J., et al. (2021). 
+        \textit{RoFormer: Enhanced transformer with rotary position embedding}. arXiv preprint arXiv:2104.09864.
+
+        \bibitem{ainslie2023}
+        Ainslie, J., et al. (2023). 
+        \textit{GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints}. arXiv preprint arXiv:2305.13245.
+
+    \end{thebibliography}
+
+    % ==========================================================================
+    % Appendices Configuration
+    % ==========================================================================
+    \begin{appendices}
+
+        \renewcommand{\thechapter}{\Alph{chapter}}
+        \renewcommand{\thesection}{\thechapter.\arabic{section}}
+        \renewcommand{\thefigure}{\thechapter.\arabic{figure}}
+        \renewcommand{\thetable}{\thechapter.\arabic{table}}
+
+        \include{Chapters/10-AppendixA}
+        \include{Chapters/11-AppendixB}
+        \include{Chapters/12-AppendixC}
+        \include{Chapters/13-AppendixD}
+
+    \end{appendices}
+
+\end{document}

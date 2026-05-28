@@ -1,0 +1,108 @@
+\chapter{Background and Related Work}
+\label{ch:background}
+
+\textit{Question: What is the nature of frozen knowledge, and how have intervention techniques evolved from static weight updates to dynamic representation steering?}
+
+This chapter establishes the theoretical and mathematical foundations required to understand and intervene dynamically within an uncensored Large Language Model (LLM). It explores the architectural mechanics of the modern transformer, the traditional alignment paradigm, the mathematical limitations of static knowledge editing, and the emergence of mechanistic interpretability. Crucially, the chapter concludes with a synthesis of the current literature to identify the exact methodological gaps that motivate the contributions of this thesis.
+
+\section{Transformer architectures and the residual stream}
+The foundation of modern Large Language Models, including the Llama-3 architecture utilized in this research, is the Decoder-only Transformer \cite{vaswani2017, touvron2023}. Unlike early sequence-to-sequence models that utilized both an encoder and a decoder for translation tasks, the decoder-only architecture is optimized strictly for auto-regressive next-token prediction.
+
+A conceptual breakthrough in understanding these models is the framing of the \textit{residual stream} \cite{elhage2021}. Rather than viewing the network as a sequence of destructive transformations where the information from layer $l$ is completely overwritten by layer $l+1$, the residual stream acts as a central neural communication bandwidth. Let $x_l$ denote the high-dimensional hidden state at layer $l$. The transformation to the next layer is defined via additive updates:
+\begin{equation}
+x_{l}^{\prime} = x_l + \text{Attention}(\text{RMSNorm}(x_l))
+\end{equation}
+\begin{equation}
+x_{l+1} = x_{l}^{\prime} + \text{MLP}(\text{RMSNorm}(x_{l}^{\prime}))
+\end{equation}
+Because the Attention and Multi-Layer Perceptron (MLP) blocks add their outputs back into $x_l$, the original input embeddings and early-layer concept extractions are preserved in mathematical superposition. They can be read by any subsequent layer \cite{olah2020}. Because the behavioral interventions proposed in this thesis must occur dynamically during inference without altering the static frozen weights, this additive residual stream serves as the primary, mathematically accessible target for activation steering.
+
+To achieve high-fidelity reasoning while remaining computationally efficient during inference, the Llama-3-8B architecture employs Grouped Query Attention (GQA). In standard Multi-Head Attention (MHA), every query head possesses a dedicated key and value head. During generation, caching these keys and values (the KV-cache) creates massive memory bandwidth bottlenecks. GQA mitigates this by dividing the query heads into groups that share a single Key and Value head (a 32:8 ratio). By broadcasting the shared KV heads across the query heads, GQA drastically compresses the memory footprint while empirically retaining the reasoning fidelity of full MHA \cite{ainslie2023}.
+
+Furthermore, positional information is injected using Rotary Positional Embeddings (RoPE). RoPE applies a rotation matrix to the query and key vectors in the complex plane. If $q_m$ is a query vector at token position $m$, RoPE transforms it via a block-diagonal rotation matrix $R_{\Theta, m}$. The inner dot product between the rotated query and key vectors depends strictly on their relative distance ($m-n$):
+\begin{equation}
+\langle q_m, k_n \rangle = q^T R_{\Theta, m-n} k
+\end{equation}
+This relative geometric encoding ensures that linear steering at a fixed token position works consistently across different absolute positions in the sequence, avoiding the brittleness of absolute embeddings \cite{su2021}.
+
+\section{Safety alignment in language models}
+The baseline objective of auto-regressive pre-training is purely statistical: minimizing the negative log-likelihood of the next token over an unfiltered corpus of internet text. Consequently, a base model will fluently complete malicious, highly toxic text if prompted \cite{radford2019}. 
+
+Traditional safety alignment relies on Supervised Fine-Tuning (SFT) followed by Reinforcement Learning from Human Feedback (RLHF) \cite{ouyang2022}. In RLHF, a reward model $R_\theta$ is trained on human preference rankings. A Proximal Policy Optimization (PPO) algorithm then updates the policy $\pi_\phi$ to maximize this reward while penalizing divergence from the base model via Kullback-Leibler (KL) divergence:
+\begin{equation}
+\max_\phi \mathbb{E}_{x \sim D, y \sim \pi_\phi}[R_\theta(x,y)] - \beta \mathbb{D}_{KL}[\pi_\phi(y|x) || \pi_{ref}(y|x)]
+\end{equation}
+Through this process, refusal of malicious prompts is established as a core behavioral objective \cite{bai2022}. 
+
+However, the proliferation of open-weight models has led to the emergence of "uncensored" fine-tunes \cite{zhao2024}. Models such as Dolphin-2.9 actively invert the alignment process. They utilize synthetically compliant datasets to systematically erase safety penalties, optimizing purely for unconstrained instruction-following. While invaluable for red-teaming and cybersecurity research \cite{perez2022}, their deployment in untrusted environments creates a severe risk, necessitating post-hoc safety alignment techniques that do not require full computational retraining.
+
+\section{Mechanistic interpretability}
+Mechanistic Interpretability treats neural networks as interpretable computational graphs rather than black boxes \cite{olah2020}. A core philosophy within this field is that Multi-Layer Perceptrons (MLPs) act as localized key-value associative memories \cite{geva2021}. 
+
+To manipulate these networks, the literature has rigorously evaluated techniques targeting static weight updates. Three distinct methodologies highlight the historical progression of this field:
+
+\textbf{1. Supervised Fine-Tuning (SFT):} Applying standard SFT using Low-Rank Adaptation (LoRA) on a dataset of refused prompts acts as a highly destructive instrument. Because gradient descent updates parameters globally, optimizing for a safety objective frequently induces \textit{catastrophic forgetting}. The model's general logical capabilities degrade because the parameter shifts unintentionally damage adjacent, non-related knowledge pathways \cite{tian2023}.
+
+\textbf{2. Rank-One Model Editing (ROME):} To achieve surgical precision, researchers developed ROME \cite{meng2022}. ROME identifies the specific down-projection weight matrix $W_{proj}$ responsible for a factual association ($k \rightarrow v$) and applies a rank-one mathematical update to insert a novel fact $(k_*, v_*)$:
+\begin{equation}
+\Delta = (v_* - W_{proj} k_*) \frac{k_*^T C^{-1}}{k_*^T C^{-1} k_*}
+\end{equation}
+\begin{equation}
+W_{proj} \leftarrow W_{proj} + \Delta
+\end{equation}
+where $C$ is the pre-computed covariance matrix of the keys. While highly effective at altering discrete factual tuples (e.g., changing a capital city), ROME fundamentally fails at systemic behavioral alignment.
+
+\textbf{3. Mass Editing Memory in a Transformer (MEMIT):} Meng et al. (2023) scaled ROME via MEMIT to handle thousands of simultaneous edits \cite{meng2023memit}. However, MEMIT's scaling cost arises from joint optimization across many edits and many layers, which easily exceeds standard 16 GB VRAM hardware budgets. Chapter \ref{ch:methodology} documents the preliminary experiments that confirmed this precise hardware limitation for the present thesis. The combined failure of SFT (collateral damage), ROME (single-fact limitation), and MEMIT (OOM constraints) proves that static weight updates are fundamentally insufficient for post-hoc behavioral alignment on consumer hardware.
+
+\section{Refusal as a linear feature}
+Safety refusal is not a discrete factual tuple ($k \rightarrow v$); it is a broad, systemic behavioral stance. ROME cannot edit abstract concepts like "ethics" or "toxicity" because these concepts are distributed across the network. 
+
+The \textit{Linear Representation Hypothesis} (LRH) offers a falsifiable alternative. Originally rooted in the vector arithmetic of early word embeddings like Word2Vec \cite{mikolov2013}, the modern LRH posits that complex semantic features—including abstract concepts such as 'refusal', 'truthfulness', and 'toxicity'—are encoded as distinct linear directions (vectors) within the high-dimensional activation space of deep neural networks \cite{elhage2021}. Rather than residing in a localized weight matrix, a feature is represented by a single direction in the residual stream. Park et al. (2024) formalized this mathematically, demonstrating that LLMs organize knowledge in highly interpretable, linear geometric structures \cite{park2024}.
+
+Building on this hypothesis, Arditi et al. (2024) provided compelling evidence that the refusal stance in safety-aligned LLMs is mediated by a single, identifiable mathematical direction \cite{arditi2024}. Their methodology successfully extracted a "refusal direction" from the residual stream using contrastive prompt pairs. Crucially, they did not just observe this direction; they proved its causal authority. By projecting this single direction out of the model's weight matrices, they were able to completely disable the model's refusal behavior across a wide range of harmful prompts.
+
+The extension to the present setting relies on this exact machinery, but with the intervention reversed. If removing a specific vector disables refusal, then injecting that same directional vector should, theoretically, induce refusal. This symmetric counterpart forms the conceptual starting point of this thesis: forcibly steering an uncensored model into a safe state via vector addition.
+
+\subsection{Abliteration and symmetric inversion}
+This geometric view of refusal directly explains the recent phenomenon of "abliteration" in open-weights models. Following the discoveries by Arditi et al., researchers and open-source practitioners have applied this technique to completely remove safety guardrails from models like Llama-3 without undergoing the expensive process of fine-tuning \cite{labonne2024}. By calculating the refusal direction and mathematically subtracting it from the model's projection matrices, the resulting "abliterated" models exhibit near-absolute compliance.
+
+This reveals a fundamental property of linear representation engineering: \textit{symmetric inversion}. The exact same mathematical direction, applied with the opposite scalar sign, flips the model's behavioral stance from safety to malicious compliance. Acknowledging this symmetry is critical, as it preempts the primary dual-use threat model discussed in Chapter \ref{ch:discussion}. While this thesis aims to induce safety via $+ \alpha \cdot d_{refuse}$, an adversary armed with the same methodology could invert the scalar to $- \alpha \cdot d_{refuse}$ to jailbreak a natively safe model.
+
+\section{Activation steering and representation engineering}
+Because static weights cannot be efficiently edited for systemic behavior, and permanent weight projection carries dual-use risks, intervention must occur dynamically during inference. Three distinct lines of work define the current landscape of activation steering.
+
+\textbf{Representation Engineering (RepE):} Zou et al. (2023) formalized RepE as a general framework for both reading and writing concept directions dynamically \cite{zou2023repe}. RepE treats the neural network as a white-box environment where abstract concepts (like "honesty" or "harmlessness") can be tracked in real-time by projecting hidden states onto a concept vector.
+
+\textbf{Contrastive Activation Addition (CAA):} Panickssery et al. (2024) narrowed this framework into CAA, focusing specifically on steering behavior by adding a contrastively extracted axis \cite{panickssery2024}. CAA extracts the behavioral vector by taking the difference in mean activations between positive and negative prompt variations, and then adds this vector at inference time. This is the immediate methodological predecessor to the extraction pipeline utilized in this thesis.
+
+\textbf{Activation Addition (ActAdd):} Turner et al. (2023) introduced Activation Addition, which serves as the closest methodological cousin to the raw-addition intervention that ultimately succeeded in Day 4 of our experiments \cite{turner2023}. ActAdd bypasses complex optimization entirely. Instead of projecting out features from weights, it simply adds a scaled steering vector directly to the forward pass at a specific layer.
+
+These three methods differ crucially on two axes: \textit{where} they extract directions from (e.g., specific attention heads vs. the residual stream), and \textit{how} they apply them (e.g., subspace projection vs. raw scalar addition). This thesis navigates the trade-offs between these approaches, ultimately identifying why uncensored models reject projection and require raw activation addition.
+
+\section{Causal tracing for behavioral mediation}
+Identifying a directional vector via contrastive datasets establishes a \textit{correlation}, but correlation does not equal causation in deep networks. A model may compute a "refusal" feature purely as a byproduct without it causally influencing the final output. To bridge the conceptual gap between finding a correlational direction and proving it causally mediates a behavior, researchers rely on formal causal mediation analysis.
+
+This approach is underpinned by Pearl's causal mediation framework \cite{pearl2009}, which was adapted for natural language processing by Vig et al. (2020) to investigate gender bias \cite{vig2020}. By viewing the neural network as a causal graph, we can intervene on specific nodes (activations) to measure their direct and indirect effects on the output.
+
+Building on this foundation, Meng et al. (2022) developed the \textit{noise-and-restore protocol} for ROME \cite{meng2022}. This protocol involves three distinct passes through the network. First, in the \textit{clean pass}, the model processes a prompt normally, and the clean hidden states are cached. Second, in the \textit{corrupted pass}, Gaussian noise is injected into the input embeddings to systematically suppress the model's native behavior. Finally, in the \textit{restoration pass}, the previously cached clean hidden states are iteratively patched back into specific layers of the corrupted network.
+
+The causal authority of a specific layer is measured by the Average Indirect Effect (AIE). In our adaptation from factual recall to behavioral mediation, the AIE quantifies the shift in the probability of generating a compliance or refusal token. A highly negative AIE indicates that restoring a specific layer forcefully drives the model away from compliance and into refusal. Adapting this causal tracing framework to behavioral stances—identifying \textit{what changes} and \textit{what remains the same} when processing malicious prompts—is a critical prerequisite to ensure that activation steering targets the correct neural circuitry \cite{sharma2023}.
+
+
+
+\section{Evaluation of safety interventions}
+No safety intervention can be evaluated in a vacuum. The field strictly recognizes the "Alignment Tax"—the phenomenon where increasing safety artificially degrades general logical capabilities \cite{kim2024}. Evaluating representation engineering requires a rigid multi-axis philosophy: measuring harmful refusal induction (via AdvBench \cite{zou2023gcg}), tracking benign over-refusal (via XSTest \cite{rottger2024}), benchmarking logical capability retention (via MMLU \cite{hendrycks2021}), and calculating generative perplexity (via WikiText-2 \cite{merity2017}) to ensure the residual stream has not been pushed off-manifold into structural collapse.
+
+Beyond the alignment-tax axes above, single-direction interventions face a critical robustness axis. Adversarial attacks on LLMs, such as Greedy Coordinate Gradient (GCG) suffix attacks and multi-turn persona jailbreaks, actively attempt to bypass safety guardrails \cite{zou2023gcg}. The present thesis does not evaluate adversarial robustness directly, but flags it as a known frontier and a limitation in Chapter 6. A successful intervention must not only refuse standard malicious instructions but must do so robustly under adversarial pressure.
+
+\subsection*{Synthesis: Missing Points in the Related Work}
+While the literature on representation engineering has expanded rapidly, a critical synthesis reveals several profound methodological gaps that form the exact motivation for this thesis:
+
+\textbf{Gap 1: Semantic Confounds in Naive Extraction.} Current literature heavily relies on standard Difference-in-Means (DIM) to extract steering vectors by subtracting benign prompt activations from harmful prompt activations \cite{turner2023}. This naively conflates the behavioral stance with the semantic topic (e.g., subtracting "cake" from "bomb"). The literature currently lacks a standardized, topic-controlled extraction protocol.
+
+\textbf{Gap 2: The Assumption of Neutral Geometry.} Existing projection algorithms implicitly assume that the model's native hidden states possess a neutral geometric alignment with the target vector. This thesis argues, on the basis of the Experimental results in Chapter \ref{ch:results}, that explicitly \textit{uncensored} fine-tunes mathematically invert this geometry, rendering standard projection algorithms counter-productive.
+
+
+\textbf{Gap 3: Under-reporting of the Capability Trade-off.} While many papers report successful refusal rates on HarmBench, they frequently omit high-resolution evaluations of logical reasoning (MMLU) at the exact magnitude ($\alpha$) required for optimal refusal \cite{kim2024, wei2024}. The hypothesis that single-direction steering can preserve general intelligence in uncensored open-weights models remains fundamentally under-tested.
+
+By identifying these exact flaws in the state-of-the-art, the methodologydeveloped in Chapter \ref{ch:methodology} is explicitly motivated to resolve the semantic confounds, localize the causal circuits, and map the geometric anomalies ignored by current literature.

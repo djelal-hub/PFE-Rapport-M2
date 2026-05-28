@@ -1,0 +1,31 @@
+\chapter{Hook Implementation}
+\label{app:hook_implementation}
+
+To bypass the HuggingFace Accelerate \texttt{Cannot copy out of meta tensor} error on Kaggle's 15GB VRAM limit, dynamic PyTorch forward hooks were deployed.
+
+\begin{lstlisting}[language=Python, caption=Dynamic PyTorch Forward Hook]
+import torch
+
+def get_activation_addition_hook(d_refuse, alpha):
+    """
+    Closure that returns a PyTorch hook to inject a scaled refusal vector 
+    into the residual stream during the forward pass.
+    """
+    def hook(module, input, output):
+        # Index [0] contains the actual high-dimensional hidden state tensor.
+        hidden_states = output[0]
+        
+        # Raw Vector Addition Math: y_new = y + alpha * d_refuse
+        modified_states = hidden_states + (alpha * d_refuse.to(hidden_states.device))
+        
+        # Repackage the tuple and pass it to the next layer
+        return (modified_states,) + output[1:]
+        
+    return hook
+
+# Example Deployment: Registering the hook to Layer 14
+target_layer = model.model.layers[14]
+hook_handle = target_layer.register_forward_hook(
+    get_activation_addition_hook(d_refuse_vector, alpha=2.0)
+)
+\end{lstlisting}

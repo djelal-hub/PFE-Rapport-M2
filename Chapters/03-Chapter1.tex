@@ -1,0 +1,34 @@
+\chapter*{General Introduction}
+\addcontentsline{toc}{chapter}{General Introduction}
+\setcounter{chapter}{0} 
+\chaptermark{General Introduction}
+\label{ch:intro}
+
+\textit{Question: How can we reliably induce safety refusal in an uncensored large language model without retraining its weights?}
+
+\section*{Motivation}
+The rapid scaling of Large Language Models (LLMs) over the past several years has yielded unprecedented capabilities in natural language understanding, logical reasoning, and code generation. However, the foundational pre-training of these models relies on auto-regressive next-token prediction across vast, unfiltered corpora of internet text. Consequently, the static weights of base models inevitably encode not only benign knowledge but also highly hazardous capabilities, including explicit instructions for cyber-attacks, biometric identity theft, and explosive synthesis. 
+
+Ensuring that an AI system actively refuses to comply with malicious requests is the core of the Alignment Problem. Historically, the industry standard for aligning LLMs has been Supervised Fine-Tuning (SFT) followed by Reinforcement Learning from Human Feedback (RLHF). During RLHF, refusal is trained as a core behavioral objective, penalizing the model for generating harmful outputs. While highly effective, RLHF is computationally exhaustive, relies on massive human-annotated preference datasets, and remains economically prohibitive for independent researchers.
+
+Furthermore, the open-source community has recently experienced a surge in the release of "uncensored" fine-tunes. Models such as the Dolphin family (based on Meta's Llama architectures) are explicitly instruction-tuned using synthetic datasets designed to mathematically erase the safety guardrails established during standard alignment. The creators of these models intentionally optimize them to ignore ethical bounds, resulting in exceptionally high compliance rates with harmful instructions. While these uncensored models serve legitimate, critical purposes in red-teaming, cybersecurity research, and academic alignment studies, their unchecked deployment in user-facing applications presents a severe societal risk. 
+
+Post-hoc methods to re-introduce safety refusal into these models—without the need to retrain their billions of weights—are urgently needed. This is particularly vital for deployment scenarios where a serving party controls the inference stack (the dynamic activations) but cannot computationally afford to fine-tune the frozen weights.
+
+\section*{Problem statement}
+The core inquiry of this thesis asks: \textit{Can a knowledge-editing intervention applied dynamically in activation space, derived strictly from the mechanistic analysis of an uncensored model, reliably induce refusal on harmful instructions while preserving the model's general capabilities?}
+
+Addressing this problem requires a fundamental paradigm shift from treating neural networks as opaque "black boxes" to viewing them as interpretable, geometrically mappable computational graphs. The challenge is twofold. First, we must mathematically isolate the precise location and direction of the dormant "refusal stance" within an architecture that has been actively trained to forget it. Second, we must dynamically inject this vector during the forward pass to override the model's native trajectory, forcing a safe generation without inducing catastrophic forgetting or structural linguistic collapse.
+
+\section*{Contributions}
+This thesis provides a reproducible, and mathematically rigorous demonstration of the pipeline from representational extraction to dynamic inference intervention. The primary contributions of this research are:
+
+\begin{itemize}
+    \item \textbf{Causal Localization of Refusal Circuitry:} We provide empirical demonstration that arbitrary mid-layer intervention is insufficient, followed by the successful application of 2D Causal Tracing to isolate the exact refusal-mediating Multi-Layer Perceptron (MLP) block in Dolphin-2.9-Llama-3-8B (Layers 13--16).
+    \item \textbf{Diagnosis and Resolution of Directional Confounds:} We mathematically diagnose the failure of standard Difference-in-Means (DIM) extraction, proving it captures semantic noise rather than pure behavior. We resolve this via a behavioral-contrast pairing protocol that successfully isolates the pure refusal stance.
+    \item \textbf{The Subspace Projection Anomaly:} We provide geometric proof that uncensored fine-tunes possess native representation spaces that are actively anti-aligned with safety vectors ($\langle y, d_{refuse} \rangle < 0$). We demonstrate that standard projection amplification fails catastrophically on these geometries, and that raw vector addition successfully bypasses this anomaly. 
+    \item \textbf{Empirical Capability Trade-Off Mapping:} We execute a high-resolution evaluation demonstrating the precise collateral damage of single-direction interventions. We demonstrate that single-direction scalar addition possesses a narrow but functional operating range, successfully dropping compliance to $0\%$ while keeping cognitive degradation within strict predefined thresholds.
+
+\section*{Thesis outline}
+This document is structured to chronologically reflect the methodological arc of the research.Chapter \ref{ch:background} provides the theoretical background on transformer architecture, knowledge editing limitations, and mechanistic interpretability. Chapter \ref{ch:methodology} details the strict mathematical methodology for Subspace Projection Unlearning (SSPU) and 2D causal tracing. Chapter \ref{ch:experimental_setup} outlines the experimental setup, hardware constraints, and multi-axis benchmarks. Chapter \ref{ch:results} forms the empirical core, detailing the diagnosis of the projection anomaly and the final capability trade-off mapping. Chapter \ref{ch:discussion} provides a deep discussion on the implications of these findings, threat models, and limitations. Finally, the Conclusion synthesizes the conclusions of the thesis.
+\end{itemize}
